@@ -1,0 +1,176 @@
+# Edit every /EDIT/ME path before running. Relative paths are resolved from this file.
+runtime:
+  output_root: /outputs/MRPL2_v1.1
+  cache_root: /hf_cache
+  gpu: "3"                    # One physical GPU. Inside each child run it becomes cuda:0.
+  continue_on_error: true      # Record a failed run and continue with the remaining queue.
+  rebuild_manifests: false     # Existing configured CSV manifests win unless this is true.
+  dataset_num_proc: 1
+  use_dataset_cache: true
+
+training:
+  model_checkpoint: facebook/wav2vec2-lv-60-espeak-cv-ft
+  seed: 42
+  l1_dev_fraction: 0.0
+  per_device_train_batch_size: 8
+  per_device_eval_batch_size: 8
+  gradient_accumulation_steps: 4
+  learning_rate: 3.0e-5
+  warmup_ratio: 0.1
+  num_train_epochs: 30
+  logging_steps: 20
+  save_total_limit: 5
+  freeze_feature_encoder: false
+  gradient_checkpointing: false
+  fp16: true
+  bf16: false
+  attention_dropout: 0.1
+  hidden_dropout: 0.1
+  feat_proj_dropout: 0.1
+  mask_time_prob: 0.075
+  layerdrop: 0.1
+
+# A dataset can use either:
+#   manifest: /path/file.csv
+# or:
+#   root + phone_files (the runner builds and saves a manifest).
+# Native manifest columns: utterance_id,speaker_id,audio_path,phones
+# Learner manifest columns: utterance_id,speaker_id,audio_path,expected_phones,ground_truth_phones
+datasets:
+  MRP:
+    kind: native
+    root: ../data/MRP
+    manifest: ../manifests/mrp_manifest.csv
+    phone_files:
+      phones: ../data/MRP/phones.txt
+    speaker_separator: "_"
+    speaker_field: 0
+    allow_missing_audio: false
+
+  VCTK:
+    kind: native
+    root: ../data/VCTK
+    manifest: ../manifests/vctk_manifest.csv
+    phone_files:
+      phones: ../data/VCTK/phones.txt       # UK MFA dictionary labels
+    speaker_separator: "_"
+    speaker_field: 0
+    allow_missing_audio: false
+
+  VCTKmini:
+    kind: native
+    root: ../data/VCTKmini
+    manifest: ../manifests/vctkmini_manifest.csv
+    phone_files:
+      phones: ../data/VCTKmini/phones.txt   # UK MFA dictionary labels
+    speaker_separator: "_"
+    speaker_field: 0
+    allow_missing_audio: false
+
+  VCTK_mrpdict:
+    kind: native
+    root: ../data/VCTK_mrp_dict
+    manifest: ../manifests/vctk_mrpdict_manifest.csv
+    phone_files:
+      phones: ../data/VCTK_mrp_dict/phones.txt
+    speaker_separator: "_"
+    speaker_field: 0
+    allow_missing_audio: false
+
+  VCTKmini_mrpdict:
+    kind: native
+    root: ../data/VCTKmini_mrp_dict
+    manifest: ../manifests/vctkmini_mrpdict_manifest.csv
+    phone_files:
+      phones: ../data/VCTKmini_mrp_dict/phones.txt
+    speaker_separator: "_"
+    speaker_field: 0
+    allow_missing_audio: false
+
+  TIMIT:
+    kind: native
+    root: ../data/TIMIT
+    manifest: ../manifests/timit_manifest.csv
+    phone_files:
+      phones: ../data/TIMIT/phones.txt
+    speaker_separator: "_"
+    speaker_field: 0
+    allow_missing_audio: false
+
+  MRPL2:
+    kind: learner
+    root: ../data/MRPL2_1.1
+    manifest: ../manifests/mrpl2_manifest_v1.1.csv
+    phone_files:
+      expected: ../data/MRPL2_1.1/exp_phones.txt
+      ground_truth: ../data/MRPL2_1.1/gt_phones.txt
+    speaker_separator: "_"
+    speaker_field: 0
+    allow_missing_audio: false
+    split:
+      mode: explicit
+      validation_speakers: [BGF01, ITM02, PLF01, ROM01, SPM01]
+      test_speakers: [PLF02, ITM03, SPF01, UDF01, PEM01, KUM01, PTF01]
+
+  L2A:
+    kind: learner
+    root: ../data/L2arctic
+    manifest: ../manifests/l2arctic_manifest.csv
+    phone_files:
+      expected: ../L2arctic/exp_phones.txt
+      ground_truth: ../data/L2arctic/gt_phones.txt
+    speaker_separator: "_"
+    speaker_field: 0
+    allow_missing_audio: false
+    split:
+      mode: explicit
+      # Fill these from the original L2-Arctic experiments; they are intentionally not guessed.
+      validation_speakers: []
+      test_speakers: []
+
+# Queue order is the order below. Names are preserved exactly as requested.
+experiments:
+  - name: MRP_MRPL2
+    enabled: true
+    l1_datasets: [MRP]
+    l2_dataset: MRPL2
+
+  - name: VCTK_MRPL2
+    enabled: true
+    l1_datasets: [VCTK]
+    l2_dataset: MRPL2
+
+  - name: VCTKmini_MRPL2
+    enabled: true
+    l1_datasets: [VCTKmini]
+    l2_dataset: MRPL2
+
+  - name: VCTK_mrpdict_MRPL2
+    enabled: true
+    l1_datasets: [VCTK_mrpdict]
+    l2_dataset: MRPL2
+
+  - name: VCTKmini_mrpdict_MRPL2
+    enabled: true
+    l1_datasets: [VCTKmini_mrpdict]
+    l2_dataset: MRPL2
+
+  - name: MRP+VCTKmini_mrpdict_MRPL2
+    enabled: true
+    l1_datasets: [MRP, VCTKmini_mrpdict]
+    l2_dataset: MRPL2
+
+  - name: TIMIT_MRPL2
+    enabled: true
+    l1_datasets: [TIMIT]
+    l2_dataset: MRPL2
+
+  - name: TIMIT_L2A
+    enabled: false
+    l1_datasets: [TIMIT]
+    l2_dataset: L2A
+
+  - name: MRP_L2A
+    enabled: false
+    l1_datasets: [MRP]
+    l2_dataset: L2A
